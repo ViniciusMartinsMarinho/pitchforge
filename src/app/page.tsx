@@ -1,65 +1,206 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import { LoadingState } from '@/components/LoadingState';
+import { ResultsView } from '@/components/ResultsView';
+import type { AnalysisResult, AnalyzeResponse } from '@/types/analysis';
+
+type AppState = 'idle' | 'loading' | 'results' | 'error';
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+  const [url, setUrl] = useState('');
+  const [state, setState] = useState<AppState>('idle');
+  const [loadingStep, setLoadingStep] = useState(0);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [error, setError] = useState<string>('');
+
+  const handleAnalyze = async () => {
+    if (!url.trim()) return;
+
+    setState('loading');
+    setLoadingStep(0);
+    setError('');
+
+    // Simula progresso visual dos steps
+    const stepInterval = setInterval(() => {
+      setLoadingStep((prev) => (prev < 2 ? prev + 1 : prev));
+    }, 8000);
+
+    try {
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+
+      clearInterval(stepInterval);
+
+      const data: AnalyzeResponse = await response.json();
+
+      if (!data.success || !data.data) {
+        throw new Error(data.error || 'Erro ao analisar o site');
+      }
+
+      setResult(data.data);
+      setState('results');
+    } catch (err) {
+      clearInterval(stepInterval);
+      setError(err instanceof Error ? err.message : 'Erro desconhecido');
+      setState('error');
+    }
+  };
+
+  const handleReset = () => {
+    setState('idle');
+    setResult(null);
+    setError('');
+    setUrl('');
+    setLoadingStep(0);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') handleAnalyze();
+  };
+
+  if (state === 'loading') {
+    return (
+      <main className="app-main">
+        <LoadingState step={loadingStep} />
       </main>
-    </div>
+    );
+  }
+
+  if (state === 'results' && result) {
+    return (
+      <main className="app-main">
+        <ResultsView result={result} onNewAnalysis={handleReset} />
+      </main>
+    );
+  }
+
+  // Landing / idle state
+  return (
+    <main className="app-main landing">
+      {/* Background decorativo */}
+      <div className="bg-glow bg-glow-1" />
+      <div className="bg-glow bg-glow-2" />
+      <div className="bg-glow bg-glow-3" />
+
+      <div className="landing-content">
+        {/* Logo */}
+        <div className="logo-container">
+          <div className="logo-icon">
+            <svg viewBox="0 0 24 24" fill="none" width="28" height="28">
+              <path
+                d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"
+                stroke="white"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="rgba(255,255,255,0.2)"
+              />
+            </svg>
+          </div>
+          <span className="logo-text">PitchForge</span>
+          <span className="logo-badge">MVP</span>
+        </div>
+
+        {/* Headline */}
+        <h1 className="headline">
+          Feche mais clientes com{' '}
+          <span className="headline-gradient">análise inteligente</span>{' '}
+          de sites
+        </h1>
+
+        <p className="subheadline">
+          Cole a URL do site do seu prospect. Em segundos, você recebe um diagnóstico completo,
+          oportunidades de melhoria e uma mensagem pronta para WhatsApp.
+        </p>
+
+        {/* Input principal */}
+        <div className="url-input-container">
+          <div className="url-input-wrapper">
+            <div className="url-input-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+            </div>
+            <input
+              id="url-input"
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="https://sitedocliente.com.br"
+              className="url-input"
+              autoFocus
+              autoComplete="off"
+            />
+            {url && (
+              <button className="url-clear" onClick={() => setUrl('')} aria-label="Limpar URL">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+              </button>
+            )}
+          </div>
+          <button
+            id="analyze-btn"
+            onClick={handleAnalyze}
+            disabled={!url.trim()}
+            className="analyze-btn"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+            Analisar site
+          </button>
+        </div>
+
+        {/* Erro */}
+        {state === 'error' && error && (
+          <div className="error-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="18" height="18">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Features */}
+        <div className="features-row">
+          {[
+            { icon: '📸', label: 'Screenshot automático' },
+            { icon: '📊', label: '6 scores heurísticos' },
+            { icon: '🤖', label: 'Análise com GPT-4o' },
+            { icon: '💬', label: 'Mensagem WhatsApp pronta' },
+          ].map((f) => (
+            <div key={f.label} className="feature-chip">
+              <span>{f.icon}</span>
+              <span>{f.label}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Exemplos de sites */}
+        <div className="examples-section">
+          <p className="examples-label">Experimente com:</p>
+          <div className="examples-row">
+            {['apple.com', 'bradesco.com.br', 'nubank.com.br'].map((site) => (
+              <button
+                key={site}
+                className="example-btn"
+                onClick={() => setUrl(`https://${site}`)}
+              >
+                {site}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </main>
   );
 }
